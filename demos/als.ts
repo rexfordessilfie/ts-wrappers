@@ -13,7 +13,7 @@ export async function demo() {
 
   const storage = new AsyncLocalStorage<ReturnType<typeof initStore>>();
 
-  function handler() {
+  function handler(_req: Request) {
     const store = storage.getStore();
 
     const response = new Response("OK");

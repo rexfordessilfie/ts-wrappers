@@ -4,6 +4,8 @@ Transparent, Type-safe wrappers for your Typescript functions.
 
 ## Installation
 
+Version 0.1.0 supports Node.js 22.18 and later and provides a native ESM entry point with the wrapper factory as its default export.
+
 Install `ts-wrappers` to use the `wrapper` helper or copy and paste the utility wrappers to your project!
 
 ```bash

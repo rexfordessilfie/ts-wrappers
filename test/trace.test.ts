@@ -1,4 +1,5 @@
 import test from "ava";
+import type { ExecutionContext } from "ava";
 import { trace } from "../src";
 
 test("maintains reference to this", async (t) => {
@@ -66,4 +67,69 @@ test("returns correct value for async functions", async (t) => {
     .then((x) => {
       t.is(x, 4);
     });
+});
+
+function captureTimers(t: ExecutionContext) {
+  const started: string[] = [];
+  const ended: string[] = [];
+  const { time, timeEnd } = console;
+  console.time = (label = "default") => {
+    started.push(label);
+  };
+  console.timeEnd = (label = "default") => {
+    ended.push(label);
+  };
+  t.teardown(() => {
+    console.time = time;
+    console.timeEnd = timeEnd;
+  });
+  return { started, ended };
+}
+
+test.serial("ends timers for void, null and non-thenable returns", (t) => {
+  const { started, ended } = captureTimers(t);
+  function returnsVoid(): void {}
+
+  t.is(trace(returnsVoid)(), undefined);
+  t.is(trace(() => null)(), null);
+  const value = { then: true };
+  t.is(trace(() => value)(), value);
+  t.is(started.length, 3);
+  t.deepEqual(ended, started);
+});
+
+test.serial("ends timers and preserves synchronous errors", (t) => {
+  const { started, ended } = captureTimers(t);
+  const failure = new Error("traced failure");
+
+  t.throws(trace(() => {
+    throw failure;
+  }), { is: failure });
+  const throwingGetter = {
+    get then(): never {
+      throw failure;
+    },
+  };
+  t.throws(trace(() => throwingGetter), { is: failure });
+  t.is(started.length, 2);
+  t.deepEqual(ended, started);
+});
+
+test.serial("ends separate timers for overlapping rejected promises", async (t) => {
+  const { started, ended } = captureTimers(t);
+  const failure = new Error("traced rejection");
+  const reject = trace(function reject() {
+    return Promise.reject(failure);
+  });
+
+  const first = reject();
+  const second = reject();
+  t.is(started.length, 2);
+  t.not(started[0], started[1]);
+  t.is(ended.length, 0);
+  await Promise.all([
+    t.throwsAsync(first, { is: failure }),
+    t.throwsAsync(second, { is: failure }),
+  ]);
+  t.deepEqual(ended, started);
 });

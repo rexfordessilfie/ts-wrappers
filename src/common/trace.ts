@@ -1,23 +1,34 @@
 import type { Any } from "./types";
 
+const activeTimers = new Set<string>();
+
 export const trace = <Fn extends Any.Function>(fn: Fn) => {
-  function newFn(...args: Parameters<Fn>) {
-    const tag = `${fn.name}(${args}) | duration`;
-    console.time(tag);
-    // @ts-expect-error TS2683
-    const result = fn.apply(this, args);
-
-    // non-promises
-    if (!result.then) {
-      console.timeEnd(tag);
-      return result;
+  function newFn(this: ThisParameterType<Fn>, ...args: Parameters<Fn>) {
+    const label = `${fn.name}(${args}) | duration`;
+    let tag = label;
+    for (let suffix = 2; activeTimers.has(tag); suffix++) {
+      tag = `${label} #${suffix}`;
     }
+    console.time(tag);
+    activeTimers.add(tag);
 
-    // promises
-    return result.then((r: unknown) => {
+    const endTimer = () => {
+      activeTimers.delete(tag);
       console.timeEnd(tag);
-      return r;
-    });
+    };
+
+    let endsAsynchronously = false;
+    try {
+      const result = fn.apply(this, args);
+      if (typeof result?.then === "function") {
+        const pending = Promise.resolve(result).finally(endTimer);
+        endsAsynchronously = true;
+        return pending;
+      }
+      return result;
+    } finally {
+      if (!endsAsynchronously) endTimer();
+    }
   }
 
   // Copy properties to new function
