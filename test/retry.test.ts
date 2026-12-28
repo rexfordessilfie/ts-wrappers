@@ -185,3 +185,12 @@ test("exponential delay strategy with no randomization/noise", async (t) => {
   t.true(fn(4) == 4 * 1000); // Equal to 4 seconds
   t.true(fn(5) == 4 * 1000); // Equal to 4 seconds
 });
+
+test("rejects attempt counts that would never settle correctly", (t) => {
+  for (const times of [0, -1, 2.5, NaN]) {
+    t.throws(() => retry(times), { instanceOf: RangeError });
+  }
+
+  t.notThrows(() => retry(1));
+  t.notThrows(() => retry(Infinity));
+});
