@@ -2,6 +2,7 @@ import test from "ava";
 import wrapper from "../src";
 
 import { expectType } from "tsd";
+import { expectExactType } from "./_types";
 
 test("has default export", (t) => {
   t.truthy(wrapper);
@@ -140,4 +141,83 @@ test("can invoke internal function", (t) => {
 
   t.is(doubleNegate(4), -8);
   t.is(ceilNegate(7.5), -7);
+});
+
+test("replaces the untyped fn return with the wrapped function's return", async (t) => {
+  const add = (a: number, b: number) => a + b;
+  const addAsync = async (a: number, b: number) => a + b;
+
+  const passthrough = wrapper((fn, ...args: any[]) => fn(...args));
+  const sum = passthrough(add)(1, 2);
+  expectExactType<number>()(sum);
+  t.is(sum, 3);
+
+  const pendingSum = passthrough(addAsync)(1, 2);
+  expectExactType<Promise<number>>()(pendingSum);
+  t.is(await pendingSum, 3);
+
+  const awaited = wrapper(async (fn, ...args: any[]) => {
+    const result = await fn(...args);
+    return result;
+  });
+  const awaitedSum = awaited(addAsync)(1, 2);
+  expectExactType<Promise<number>>()(awaitedSum);
+  t.is(await awaitedSum, 3);
+
+  const orNull = wrapper((fn, ...args: any[]) =>
+    args.length ? fn(...args) : null
+  );
+  const maybeSum = orNull(add)(1, 2);
+  expectExactType<number | null>()(maybeSum);
+  t.is(maybeSum, 3);
+
+  const identity = passthrough(<T>(x: T) => x);
+  const text = identity("text");
+  expectExactType<string>()(text);
+  t.is(text, "text");
+});
+
+test("keeps return types that do not come from fn", (t) => {
+  const add = (a: number, b: number) => a + b;
+
+  const explicit = wrapper((fn, ...args: any[]) => fn<string>(...args))(add);
+  expectExactType<string>()(null! as ReturnType<typeof explicit>);
+
+  const anything = wrapper((_fn, ..._args: any[]) => null as any)(add);
+  expectExactType<any>()(null! as ReturnType<typeof anything>);
+
+  const fails = wrapper((_fn, ..._args: any[]): never => {
+    throw new Error("boom");
+  })(add);
+  expectExactType<never>()(null! as ReturnType<typeof fails>);
+
+  const nothing = wrapper((fn, ...args: any[]) => {
+    fn(...args);
+  })(add);
+  expectExactType<void>()(null! as ReturnType<typeof nothing>);
+
+  class Task<T> extends Promise<T> {
+    cancel() {}
+  }
+  const task = wrapper((_fn, ..._args: any[]) => Task.resolve(1) as Task<number>)(add);
+  expectExactType<Task<number>>()(null! as ReturnType<typeof task>);
+
+  t.pass();
+});
+
+test("passes this on when the callback forwards it", (t) => {
+  const passthrough = wrapper(function (this: any, fn, ...args: any[]) {
+    return fn.bind(this)(...args);
+  });
+
+  const counter = {
+    val: 1,
+    add: passthrough(function (this: any, by: number): number {
+      return this.val + by;
+    }),
+  };
+
+  const sum = counter.add(2);
+  expectExactType<number>()(sum);
+  t.is(sum, 3);
 });

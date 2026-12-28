@@ -28,8 +28,17 @@ type RetryDelay = number | ((attempt: number) => number);
  *
  * Suppresses errors that occur and throws a suppressed error at the end or
  * returns the result when it succeeds.
+ *
+ * `times` is the total number of attempts, including the first one. It must be
+ * a positive integer, or `Infinity` to retry until the function succeeds.
  * */
 export const retry = (times: number, delay: RetryDelay = 0) => {
+  if (times !== Infinity && !(Number.isInteger(times) && times > 0)) {
+    throw new RangeError(
+      `retry() needs a positive integer number of attempts, received ${times}`
+    );
+  }
+
   return function <Fn extends Any.AsyncFunction>(fn: Fn) {
     async function newFn(this: any, ...args: Parameters<Fn>) {
       const ctx: { error?: any; hasError: boolean } = {

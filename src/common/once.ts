@@ -1,13 +1,29 @@
-export const once = <FArgs extends any[], FReturn>(
-  fn: (...args: FArgs) => FReturn
-) => {
+import type { Any } from "./types";
+
+/**
+ * Invokes a function only once.
+ *
+ * Later calls return the first result, or throw the first error again.
+ */
+export const once = <Fn extends Any.Function>(fn: Fn) => {
   let executed = false;
-  function newFn(...args: Parameters<typeof fn>) {
+  let failed = false;
+  let result: ReturnType<Fn>;
+  let error: unknown;
+
+  function newFn(this: ThisParameterType<Fn>, ...args: Parameters<Fn>) {
     if (!executed) {
       executed = true;
-      // @ts-ignore TS2683
-      return fn.apply(this, args);
+      try {
+        result = fn.apply(this, args);
+      } catch (e) {
+        failed = true;
+        error = e;
+      }
     }
+
+    if (failed) throw error;
+    return result;
   }
 
   // Copy properties to new function
@@ -17,5 +33,5 @@ export const once = <FArgs extends any[], FReturn>(
     }
   );
 
-  return newFn;
+  return newFn as Fn;
 };

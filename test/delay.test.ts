@@ -59,3 +59,19 @@ test("delays function invocation", async (t) => {
   t.is(data.val, 1);
   t.assert(Math.round(duration / 10) * 10 >= 400);
 });
+
+test("rejects when the function throws synchronously", async (t) => {
+  const delayedThrow = delay(0)(() => {
+    throw new Error("boom");
+  });
+
+  await t.throwsAsync(delayedThrow(), { message: "boom" });
+});
+
+test("rejects when the function rejects", async (t) => {
+  const delayedReject = delay(0)(async () => {
+    throw new Error("boom");
+  });
+
+  await t.throwsAsync(delayedReject(), { message: "boom" });
+});

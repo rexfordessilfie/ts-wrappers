@@ -3,10 +3,14 @@ export function delay(wait: number) {
     fn: (...args: FArgs) => FReturn
   ) {
     function newFn(...args: Parameters<typeof fn>) {
-      return new Promise<ReturnType<typeof fn>>((resolve) => {
+      return new Promise<ReturnType<typeof fn>>((resolve, reject) => {
         setTimeout(() => {
-          // @ts-ignore TS2683
-          resolve(fn.apply(this, args));
+          try {
+            // @ts-ignore TS2683
+            resolve(fn.apply(this, args));
+          } catch (e) {
+            reject(e);
+          }
         }, wait);
       });
     }

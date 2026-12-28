@@ -1,5 +1,6 @@
 import test from "ava";
 import { once } from "../src";
+import { expectExactType } from "./_types";
 
 test("maintains reference to this", async (t) => {
   const store = {
@@ -46,4 +47,40 @@ test("only executes once", async (t) => {
   onceInc();
 
   t.is(val, 1);
+});
+
+test("returns the first result from later calls", async (t) => {
+  let val = 0;
+  const inc = once((by: number) => (val += by));
+
+  t.is(inc(1), 1);
+  t.is(inc(5), 1);
+
+  const connect = once(async () => ({ connected: true }));
+  t.is(await connect(), await connect());
+});
+
+test("throws the first error again from later calls", (t) => {
+  let calls = 0;
+  const fail = once(() => {
+    calls++;
+    throw new Error("boom");
+  });
+
+  t.throws(fail, { message: "boom" });
+  t.throws(fail, { message: "boom" });
+  t.is(calls, 1);
+});
+
+test("keeps the type of the wrapped function", (t) => {
+  function parse(value: string): string;
+  function parse(value: string, radix: number): number;
+  function parse(value: string, radix?: number) {
+    return radix ? parseInt(value, radix) : value;
+  }
+
+  const parseOnce = once(parse);
+  expectExactType<typeof parse>()(parseOnce);
+
+  t.is(parseOnce("ff", 16), 255);
 });
